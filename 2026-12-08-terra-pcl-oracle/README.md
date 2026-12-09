@@ -190,11 +190,9 @@ Rounds 2 and 3 only cycled funds through these pools, and each returned less USD
 
 For about three and a half hours after the extraction, the price scales kept moving toward the inflated oracle and back. They stopped at 18:37 UTC (LUNA/arbLUNA, at 165.4) and 18:51 UTC (ampLUNA/arbLUNA, at 3.0) and stayed there, while the oracles returned to market. Up to the upgrade, swaps from other addresses arbitraged the mispriced pools and took a further 18,510 LUNA, mostly from LUNA/arbLUNA. The last swap on either pool before the upgrade was at 07:09 UTC on 2026-12-09.
 
-### Why the attack can't be replayed
+### Why the pools weren't fully drained
 
-**On Terra now, the first step no longer works.** Since the upgrade, a deposit records the pool's real marginal price, so there is no way to write an arbitrary number into `last_price`. Without a planted price, the oracle and the repeg have nothing false to follow. See [The fix](#the-fix).
-
-**Before the upgrade, replanting the price wasn't what limited the attacker.** A deposit could plant `last_price` again at any time. But a planted price extracts nothing by itself. The value came from a round trip wrapped around it:
+The attacker took 29% of LUNA/arbLUNA's value and 8.5% of ampLUNA/arbLUNA's, not all of it. Replanting the price wasn't what limited them: a deposit could plant `last_price` again at any time. But a planted price extracts nothing by itself. The value came from a round trip wrapped around it:
 
 1. Buy the asset while the pool still prices it correctly.
 2. Get the planted price into the oracle and walk the price scale up.
@@ -207,7 +205,7 @@ The gain in step 3 is paid out of the pool's real balances, so one round trip ca
 
 The attacker's own transactions show this. After the 15:16 extraction, they never swapped in either damaged pool again. Their deposits into those pools at 16:10 returned about 2,181 LUNA less in value than went in.
 
-So the attack worked once per pool. Doing it again needed another quiet pool that had not been touched, and the only other pool the attacker tried, LUNA/ampLUNA, lost its planted price each time.
+So the attack worked once per pool. Taking more needed another quiet pool that had not been touched, and the only other pool the attacker tried, LUNA/ampLUNA, lost its planted price each time.
 
 ## Impact
 
