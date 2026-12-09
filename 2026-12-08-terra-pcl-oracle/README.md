@@ -282,13 +282,15 @@ let capped_last_price = price_state
 | 2026-12-08 22:03 | Code [4101](https://chainsco.pe/terra2/tx/A38E1A75CF85DFC0A5EA75A578E774774CDDD6871AB91BE8AA70BAD3D3E16788) uploaded (checksum `245c887ab726cd64e34fedf7283c50f1701a41700895ccf73be14e916b85dc94`) |
 | 2026-12-09 08:09 | Contributors DAO proposal [A14](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A14) executed ([`C831DABD…`](https://chainsco.pe/terra2/tx/C831DABD3DA7FE03471D62E082819415A352B369B7223399A3CF12E88F89EBDF)): the 75 pools indexed by the Astroport app migrated, including both damaged pools, and the factory set to create new PCL pools on code 4101 |
 | 2026-12-09 08:10 | [A15](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A15) executed ([`84460C72…`](https://chainsco.pe/terra2/tx/84460C72949D594465640D357F5004DBD1226308D6C25EF3330026AA3723EB56)): the remaining 91 pools migrated |
-| pending | [A16](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A16): reset LUNA/arbLUNA to 3.117 LUNA per arbLUNA (arbLUNA's redemption rate of 3.187, less a 2.2% market discount) and ampLUNA/arbLUNA to 1.267 ampLUNA per arbLUNA (3.117 divided by the LUNA/ampLUNA pool's price of 2.4605), each within a 2% tolerance |
+| 2026-12-09 10:45 | [A16](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A16) executed ([`F04E94CC…`](https://chainsco.pe/terra2/tx/F04E94CC1C62D1486A2326636189D39A97ECF71E6ADE4B29822960B457017751)): LUNA/arbLUNA reset to 3.117 LUNA per arbLUNA (arbLUNA's redemption rate of 3.187, less a 2.2% market discount) and ampLUNA/arbLUNA to 1.267 ampLUNA per arbLUNA (3.117 divided by the LUNA/ampLUNA pool's price of 2.4605) |
 
 After the upgrade, all 166 Terra PCL pools run code 4101, and so does the factory's PCL configuration.
 
 Code 4101 can be rebuilt from source. Running `cosmwasm/workspace-optimizer:0.12.13` on commit `04186d57`, the merge of #505, produces `astroport_pair_concentrated.wasm` with the same checksum, `245c887ab726cd64e34fedf7283c50f1701a41700895ccf73be14e916b85dc94`.
 
-The upgrade closes both ways of planting a price, but it doesn't restore the two pools' price scale. In their state at the upgrade they don't repeg back on their own: a repeg step toward the market price would leave them below their profit floor, so it fails the profit check. A16 resets them.
+The upgrade closed both ways of planting a price, but it didn't restore the two pools' price scale. In their state at the upgrade they didn't repeg back on their own: a repeg step toward the market price would have left them below their profit floor, so it failed the profit check.
+
+A16 reset them. Both pools landed exactly on the target spot price, with price scales of 3.215 (from 165.4) and 1.417 (from 3.0), and their oracles and profit counters were re-based on the pools' current value. The reset repairs how the pools price trades; it doesn't return the value the attack took.
 
 ## Reproducing these figures
 
