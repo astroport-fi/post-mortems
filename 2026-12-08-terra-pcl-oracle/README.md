@@ -245,9 +245,12 @@ let capped_last_price = price_state
 |---|---|
 | 2026-12-08 22:02 | #505 merged into `rel/v2.x.x` |
 | 2026-12-08 22:03 | Code [4101](https://chainsco.pe/terra2/tx/A38E1A75CF85DFC0A5EA75A578E774774CDDD6871AB91BE8AA70BAD3D3E16788) uploaded (checksum `245c887ab726cd64e34fedf7283c50f1701a41700895ccf73be14e916b85dc94`) |
+| 2026-12-08 22:38 and 22:40 | Proposals A14 and A15 posted in the Contributors DAO |
 | 2026-12-09 08:09 | Contributors DAO proposal [A14](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A14) executed ([`C831DABD…`](https://chainsco.pe/terra2/tx/C831DABD3DA7FE03471D62E082819415A352B369B7223399A3CF12E88F89EBDF)): the 75 pools indexed by the Astroport app migrated, including both damaged pools, and the factory set to create new PCL pools on code 4101 |
 | 2026-12-09 08:10 | [A15](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A15) executed ([`84460C72…`](https://chainsco.pe/terra2/tx/84460C72949D594465640D357F5004DBD1226308D6C25EF3330026AA3723EB56)): the remaining 91 pools migrated |
 | pending | [A16](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A16): reset LUNA/arbLUNA to 3.117 LUNA per arbLUNA (arbLUNA's redemption rate of 3.187, less a 2.2% market discount) and ampLUNA/arbLUNA to 1.267 ampLUNA per arbLUNA (3.117 divided by the LUNA/ampLUNA pool's price of 2.4605), each within a 2% tolerance |
+
+The upgrade took effect about ten hours after the code was uploaded. Before posting, the fix had to be reviewed and confirmed. A Contributors DAO proposal then needs approvals from 40% of its voting power, and the contributors needed for that weren't online until the next morning. Both proposals executed as soon as they passed.
 
 After the upgrade, all 166 Terra PCL pools run code 4101, and so does the factory's PCL configuration.
 
