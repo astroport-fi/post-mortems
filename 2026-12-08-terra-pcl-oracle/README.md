@@ -107,7 +107,21 @@ Transaction [`16FCD657…`](https://chainsco.pe/terra2/tx/16FCD657D6B29161815F86
 
 The same transaction did the same to a third pool, LUNA/ampLUNA, but the planted price there was overwritten within the block; see [below](#other-pools-in-the-attackers-transactions).
 
-The planted price sits in `last_price` until the pool's next action, which blends it into the oracle. Nobody touched either target pool for the next hour, and the longer the wait, the more of the planted price the oracle absorbs: 98.6% after the 3,674 seconds the attacker waited.
+The planted price sits in `last_price` until the pool's next action. Nobody touched either target pool for the next hour.
+
+**Why the wait matters.** A planted `last_price` harms nothing by itself, because the pool doesn't trade at it. It has to reach the oracle first, and that happens at the pool's next swap or deposit, in a single jump. The oracle doesn't drift while the pool sits idle. At the next action, the pool takes the time since its last update and blends the stored `last_price` in at the weight for that whole gap: `1 − 0.5^(seconds / 600)`. For LUNA/arbLUNA, with 971,424 planted against an oracle of 3.10:
+
+| Time until the next action | Weight of the planted price | Oracle becomes |
+|---|---|---|
+| Same block | 0% | 3.10 (the plant has no effect) |
+| 1 block (about 6 s) | 0.69% | ≈ 6,700 |
+| 1 minute | 6.7% | ≈ 65,000 |
+| 10 minutes | 50% | ≈ 485,700 |
+| 3,674 s (what the attacker waited) | 98.6% | 957,489 |
+
+So the hour wasn't needed. One block is enough to put the oracle about 2,000 times too high, and each further 10 minutes absorbs half of what remains.
+
+What the plant does need is for nobody else to act on the pool in the plant's own block. An action there overwrites `last_price` before any time has passed and erases the plant, which is what [saved LUNA/ampLUNA](#other-pools-in-the-attackers-transactions). An action by someone else in a later block doesn't undo it: that action itself blends the planted price into the oracle, at whatever weight has built up.
 
 ### 2. Capital
 
