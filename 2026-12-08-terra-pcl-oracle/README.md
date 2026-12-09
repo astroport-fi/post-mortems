@@ -16,7 +16,7 @@ On 2026-12-08, an attacker manipulated the internal price oracle of two Astropor
 
 USD figures use LUNA at $0.02633, the LUNA/USDC pool's fee-free quote for 100 USDC in the block before the attack. LUNA amounts value arbLUNA and ampLUNA at their redemption rates in that block (3.172737 and 2.510195 LUNA). The loss is measured up to the last block before the upgrade (height 24117188). Figures are rounded individually, so a row can differ from the sum of its parts by 1.
 
-The flaw was in how PCL pools record the "last price" that feeds their oracle. It has existed in every PCL release since 1.0.0. It is fixed in PCL 1.2.18, which now runs on all 166 Terra PCL pools.
+The flaw was in how PCL pools record the "last price" that feeds their oracle. It could be used in practice only on pools with little trading activity, where a planted price isn't overwritten by the next trade. It has existed in every PCL release since 1.0.0. It is fixed in PCL 1.2.18, which now runs on all 166 Terra PCL pools.
 
 ## Background: how a PCL pool follows the market
 
@@ -122,6 +122,8 @@ The planted price sits in `last_price` until the pool's next action. Nobody touc
 So the hour wasn't needed. One block is enough to put the oracle about 2,000 times too high, and each further 10 minutes absorbs half of what remains.
 
 What the plant does need is for nobody else to act on the pool in the plant's own block. An action there overwrites `last_price` before any time has passed and erases the plant, which is what [saved LUNA/ampLUNA](#other-pools-in-the-attackers-transactions). An action by someone else in a later block doesn't undo it: that action itself blends the planted price into the oracle, at whatever weight has built up.
+
+**Quiet pools were the ones at risk.** The flaw was in every PCL pool's code, but in practice it could only be used on a pool with little activity. On a pool that trades in most blocks, a planted price is likely to be overwritten in its own block, or pulled into the oracle by someone else's trade before the attacker is ready. The two damaged pools saw no action from anyone for a full hour after the plant. LUNA/ampLUNA, which is traded and arbitraged far more often, lost its planted price within the same block all three times. That protection was a matter of timing, not design, so the fix applies to every pool.
 
 ### 2. Capital
 
