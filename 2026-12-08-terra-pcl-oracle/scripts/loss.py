@@ -1,22 +1,23 @@
 # Liquidity providers' loss on the two damaged pools, computed two independent ways, valued at the
 # pre-attack redemption rates. The attacker's own deposit-and-withdraw rounds left value in the pools,
 # which went to the other LPs, so it is subtracted in both.
-#   A. pool value before + deposits - withdrawals - pool value now - value the attacker's rounds left
+#   A. pool value before + deposits - withdrawals - pool value before the upgrade - value the attacker's rounds left
 #   B. value swaps took + maker fees that left the pools - value the attacker's rounds left
 import json, re, collections
 from chain import *
-st = json.load(open("data/pool_states.json"))
+ps = json.load(open("data/pool_states.json"))
+st = ps["steps"]
 flows = json.load(open("data/pool_flows.json"))
 ARB, AMP = st[0]["arb_rate"], st[0]["amp_rate"]
 VAL = {"uluna": 1.0, CW20["arbLUNA"]: ARB, CW20["ampLUNA"]: AMP}
 ASSETS = {"LUNA/arbLUNA": ("uluna", CW20["arbLUNA"]), "ampLUNA/arbLUNA": (CW20["ampLUNA"], CW20["arbLUNA"])}
-LUNA_USD = 100 / 3797.808306
+LUNA_USD = 100 / ps["luna_per_100_usdc"]
 ATT = {PROXY, WALLET}
 
 def value_of(text):
     return sum(int(a) * VAL[d] / 1e6 for a, d in re.findall(r"(\d+)([a-z0-9/]+)", text))
 
-end_height = int(get("/cosmos/base/tendermint/v1beta1/blocks/latest")["block"]["header"]["height"])
+end_height = END_HEIGHT
 tot = collections.Counter()
 for name, (d0, d1) in ASSETS.items():
     before = st[0]["pools"][name]["balances"]

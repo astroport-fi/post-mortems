@@ -1,10 +1,9 @@
-# Every swap and liquidity event on the two damaged pools from the first plant to now, valued in LUNA
+# Every swap and liquidity event on the two damaged pools from the first plant to the upgrade, valued in LUNA
 # at the pre-attack hub exchange rates. Swaps' net take is the LPs' loss; it's grouped by sender.
 import collections, urllib.parse
 from chain import *
-START = 24106082
-ARB_RATE, AMP_RATE = 3.172737, 2.510187  # hub rates at 24106081, recomputed below
-st = json.load(open("data/pool_states.json"))
+START = START_HEIGHT + 1
+st = json.load(open("data/pool_states.json"))["steps"]
 ARB_RATE, AMP_RATE = st[0]["arb_rate"], st[0]["amp_rate"]
 VALUE = {"uluna": 1.0, CW20["arbLUNA"]: ARB_RATE, CW20["ampLUNA"]: AMP_RATE}
 def search(q):
@@ -17,7 +16,7 @@ def search(q):
 rows = []
 for name in ("LUNA/arbLUNA", "ampLUNA/arbLUNA"):
     pool = POOLS[name]
-    txs = search(f"wasm._contract_address='{pool}' AND tx.height>={START}")
+    txs = search(f"wasm._contract_address='{pool}' AND tx.height>={START} AND tx.height<={END_HEIGHT}")
     print(name, "txs", len(txs))
     for t in txs:
         for e in t["events"]:

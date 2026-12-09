@@ -2,19 +2,19 @@
 
 ## Summary
 
-On 2026-12-08, an attacker manipulated the internal price oracle of two Astroport concentrated-liquidity (PCL) pools on Terra, **LUNA/arbLUNA** and **ampLUNA/arbLUNA**. Both pools then re-centred their liquidity around prices more than 175,000 times too high, and the attacker traded against the mispriced pools.
+On 2026-12-08, an attacker manipulated the internal price oracle of two Astroport concentrated-liquidity (PCL) pools on Terra, **LUNA/arbLUNA** and **ampLUNA/arbLUNA**. Both pools then re-centred their liquidity around price scales of 545,322 and 442,006, against market prices of about 3.1 and 1.27, and the attacker traded against the mispriced pools.
 
 | | |
 |---|---|
 | Liquidity providers' loss | **260,286 LUNA (≈ $6,854)** across the two pools |
 | Taken by the attacker | 240,618 LUNA (≈ $6,336) |
-| Taken by other traders arbitraging the broken pools | 18,510 LUNA (≈ $487) |
-| Maker fees on those swaps, which left the pools | 1,158 LUNA (≈ $31) |
-| Attacker's realised profit | **5,174.86 USDC**, after converting out through other pools |
-| Exposure window | 2026-12-08 14:15 UTC → 2026-12-09 08:09 UTC |
+| Taken by swaps from other addresses, arbitraging the broken pools | 18,510 LUNA (≈ $487) |
+| Maker fees on those swaps, paid out of the pools to Astroport's maker contract | 1,158 LUNA (≈ $30) |
+| Attacker's realised proceeds | **5,174.86 USDC** net received, after converting out through other pools; they also spent 199.72 LUNA (≈ $5) |
+| Exposure window | 2026-12-08 14:15 UTC → 2026-12-09 08:09 UTC for the two damaged pools; the last other pools were upgraded at 08:10 |
 | Pools affected | 2 of 166 Terra PCL pools lost value. A third, LUNA/ampLUNA, had a price planted but lost nothing; see [below](#other-pools-in-the-attackers-transactions) |
 
-USD figures use LUNA at $0.02633 (the LUNA/USDC pool just before the attack). LUNA amounts value arbLUNA and ampLUNA at their redemption rates just before the attack (3.172737 and 2.510195 LUNA).
+USD figures use LUNA at $0.02633, the LUNA/USDC pool's fee-free quote for 100 USDC in the block before the attack. LUNA amounts value arbLUNA and ampLUNA at their redemption rates in that block (3.172737 and 2.510195 LUNA). The loss is measured up to the last block before the upgrade (height 24117188). Figures are rounded individually, so a row can differ from the sum of its parts by 1.
 
 The flaw was in how PCL pools record the "last price" that feeds their oracle. It has existed in every PCL release since 1.0.0. It is fixed in PCL 1.2.18, which now runs on all 166 Terra PCL pools.
 
@@ -48,15 +48,34 @@ let assets_diff = vec![
 let last_price = assets_diff[0] / assets_diff[1];
 ```
 
-For a deposit that is *almost* balanced, both leftovers are tiny, and their ratio is whatever the depositor makes it. The attacker tuned the second asset's leftover to be just above the minimum trade size (0.00001), so the recorded price came out more than 300,000 times too high. They withdrew all but 1 LP token in the same transaction, which costs little, and withdrawals don't touch `last_price`.
+For a deposit that is *almost* balanced, the leftovers are small next to the deposit, and their ratio is whatever the depositor makes it. The attacker tuned the second asset's leftover to sit just above the minimum trade size of 0.00001: in LUNA/arbLUNA the leftovers were 11.08 LUNA and 0.0000114 arbLUNA. The recorded price came out more than 300,000 times too high. They withdrew all but 1 LP token in the same transaction, which costs little, and withdrawals don't touch `last_price`.
 
-**2. Swaps recorded their average execution price.** This is a second way to plant a price: a swap followed by a reverse swap leaves the balances where they were, but records the reverse swap's price.
+**Worked example: the plant in LUNA/arbLUNA.** The pool held 331,222.853205 LUNA and 64,209.812587 arbLUNA, a ratio of 5.1584, and its LP supply was 154,881.843840.
+
+1. The attacker deposited 25,000 LUNA and 4,844.110487 arbLUNA, a ratio of 5.1609, so almost exactly balanced.
+2. The pool minted 11,684.581092 LP tokens for it, which is 7.01497% of the new supply.
+3. A perfectly balanced deposit for that share is 7.01497% of the pool's new balances: 24,988.918486 LUNA and 4,844.110476 arbLUNA.
+4. The leftovers are the deposit minus that: **11.081514 LUNA** and **0.0000114 arbLUNA**. The LUNA leftover is roughly what the deposit paid in fees.
+5. The pool treats the deposit as a balanced deposit plus a swap of one leftover for the other, and records that swap's price: 11.081514 / 0.0000114 = **971,424 LUNA per arbLUNA**.
+
+The arbLUNA amount is what the attacker tuned. Token amounts have six decimals, so each extra 0.000001 arbLUNA in the deposit changes the second leftover, and the recorded price with it:
+
+| arbLUNA deposited | arbLUNA leftover | Recorded price |
+|---|---|---|
+| 4,844.110486 | 0.0000108 | 1,023,531 |
+| **4,844.110487** | **0.0000114** | **971,424** |
+| 4,844.110488 | 0.0000120 | 924,364 |
+| 4,844.110497 | 0.0000172 | 643,711 |
+
+A leftover below the minimum trade size of 0.00001 records no price at all, so the attacker chose an amount that put it just above. `scripts/deposit_price.py` reproduces these figures from the pool's state in the block before.
+
+**2. Swaps recorded a price close to their average execution price.** The recorded value was the amount offered divided by the amount returned plus the maker fee. This is a second way to plant a price: a swap followed by a reverse swap leaves the balances close to where they were, but records the reverse swap's price.
 
 **3. The oracle took any value.** Whatever `last_price` held was blended into the oracle at the next action, without bounds.
 
 **4. The repeg's profit check measures profit at the new price scale.** Moving `price_scale` toward an inflated price raises the measured virtual price, so the check passes. In LUNA/arbLUNA, `xcp_profit_real` went from 1.0024 to 2.66 during the attack.
 
-**5. Every swap is another repeg.** `update_price` runs after every swap above `MIN_TRADE_SIZE` (0.00001 of a token), and each run does this:
+**5. Every swap can run another repeg step.** `update_price` runs after every swap above `MIN_TRADE_SIZE` (0.00001 of a token). Each run repegs if the oracle is far enough from the price scale and the profit checks pass:
 
 ```rust
 let norm = (price_state.oracle_price / price_state.price_scale).diff(Decimal256::one());
@@ -75,7 +94,7 @@ With `scale_delta = norm / 10`, this simplifies to `new_scale = 0.9 · scale + 0
 
 ## The attack
 
-Attacker wallet [`terra1a7q0rfxacpv5w3gsnda25uxfhgm7wf30lt5y8m`](https://chainsco.pe/terra2/address/terra1a7q0rfxacpv5w3gsnda25uxfhgm7wf30lt5y8m). It was funded on 2026-12-07 with 211.67 LUNA from `terra1u3nwanzplnw0amhwyqn5e8gzudfmlumcx33gkh` and 2,224.34 USDC from `terra1gfpldmt9aztlt6rz8lvm5d5y5au9andjpzzqp4`, plus 309.74 USDC over IBC on 2026-12-08.
+Attacker wallet [`terra1a7q0rfxacpv5w3gsnda25uxfhgm7wf30lt5y8m`](https://chainsco.pe/terra2/address/terra1a7q0rfxacpv5w3gsnda25uxfhgm7wf30lt5y8m). On 2026-12-07 it received 211.67 LUNA from `terra1u3nwanzplnw0amhwyqn5e8gzudfmlumcx33gkh`, sent 2 LUNA to `terra1gfpldmt9aztlt6rz8lvm5d5y5au9andjpzzqp4`, and received 2,224.34 USDC back from that address. On 2026-12-08 it received 309.74 USDC over IBC.
 
 ### 1. Planting the price (14:15:07 UTC)
 
@@ -101,9 +120,9 @@ Transaction [`9785BA2E…`](https://chainsco.pe/terra2/tx/9785BA2E4E106A5444E5CA
 In **LUNA/arbLUNA**:
 1. The attacker bought 24,300.48 arbLUNA for 115,362.80 LUNA on the pool's normal curve; at that size it paid 4.75 LUNA per arbLUNA on average. That swap's `update_price` blended in the planted price: with 3,674 s elapsed, α = 0.5^(3674/600) ≈ 0.0143, so the oracle became 971,424 · (1 − α) ≈ **957,489**. The repeg then moved `price_scale` 10% of the way there, and the profit check passed because the virtual price, now measured at the inflated scale, had risen.
 2. Six swaps of 0.01 LUNA followed. Within one block the oracle doesn't change, but every swap runs another repeg step. A swap is priced at the scale it starts with, and its own repeg step runs afterwards. So after these 7 steps, the price scale stood at about **499,526** (= 957,489 · (1 − 0.9⁷) + 2.376 · 0.9⁷), up from 2.376.
-3. The attacker sold the 24,300.48 arbLUNA back into a pool now pricing arbLUNA about 160,000× too high, and received **255,178.49 LUNA**. The sell's own repeg left the scale at 545,322 (= 957,489 · (1 − 0.9⁸) + 2.376 · 0.9⁸). The pool lost 140,188 LUNA of value in this one transaction: 139,816 LUNA to the attacker and 372 LUNA in maker fees.
+3. The attacker sold the 24,300.48 arbLUNA back into the re-centred pool and received **255,178.49 LUNA**: 10.50 LUNA per arbLUNA, about 3.4 times the market price. The pool's balances limit what a mispriced curve can pay out, so the sale cleared far below the price scale. The sell's own repeg left the scale at 545,322 (= 957,489 · (1 − 0.9⁸) + 2.376 · 0.9⁸). The pool lost 140,188 LUNA of value in this one transaction: 139,816 LUNA to the attacker and 372 LUNA in maker fees.
 
-In **ampLUNA/arbLUNA**, the same pattern ran over 31 swaps (29 of them tiny). The price scale went from 1.405 to **442,006** (≈ 459,538 · (1 − 0.9³¹)), and the pool lost 103,455 LUNA of value: 103,015 LUNA to the attacker and 439 LUNA in maker fees.
+In **ampLUNA/arbLUNA**, the same pattern ran over 31 swaps (29 of them tiny). The price scale went from 1.405 to **442,006** (≈ 459,538 · (1 − 0.9³¹)). The attacker sold 101,648.94 ampLUNA for 73,370.99 arbLUNA, then sold 68,479.68 arbLUNA back for 136,505.53 ampLUNA: 1.99 ampLUNA per arbLUNA, about 1.6 times the market price. The pool lost 103,455 LUNA of value: 103,015 LUNA to the attacker and 439 LUNA in maker fees.
 
 The attacker then converted the proceeds back to USDC through other pools, repaid the flash mint, and moved 6,217.80 USDC to the wallet ([`F04AEF2A…`](https://chainsco.pe/terra2/tx/F04AEF2A9CE96D8CC5FB03805C46566371C4D590EE7828303FC91875CB01E45D)).
 
@@ -113,12 +132,12 @@ The attacker then converted the proceeds back to USDC through other pools, repai
 |---|---|---|
 | 15:23:27 | [`3D27F01B…`](https://chainsco.pe/terra2/tx/3D27F01BC89CB113EA07C120D4F5627387FC95A58914CB63B312FEFBA26C1509) | Second flash-mint round: bought LUNA with USDC and sold it back in LUNA/USDC; returned less than it used |
 | 15:32:30 | [`935CD192…`](https://chainsco.pe/terra2/tx/935CD192D11665BC96D19A902A4CDA4F807ED9428C507E41A28E285B6CC95D3E) | Another deposit and withdrawal in LUNA/ampLUNA |
-| 16:10:23 | [`5F1E8206…`](https://chainsco.pe/terra2/tx/5F1E8206DF129522E3513A0BD1A194EDD44E2203329C8311C7A61C2B5AFE4F37) | Deposits and withdrawals in all three pools again |
+| 16:10:23 | [`5F1E8206…`](https://chainsco.pe/terra2/tx/5F1E8206DF129522E3513A0BD1A194EDD44E2203329C8311C7A61C2B5AFE4F37) | Deposits and withdrawals in all three pools again. In the two damaged pools these were almost one-sided deposits at the broken price scale, and they returned about 2,181 LUNA less in value than went in |
 | 16:16:17 | [`AD7C9A27…`](https://chainsco.pe/terra2/tx/AD7C9A27EAC2C18FF56E186295FAB18A286C11F30BD648D750F09187EBA09351) | Third flash-mint round; returned less than it used and didn't trade the two damaged pools |
 | 16:48:10 | [`5F748880…`](https://chainsco.pe/terra2/tx/5F7488802B5783C035F37EDF2BACB99157635E29AE18DA20C96411F49334C6AE) | Redeemed 41,867.20 arbLUNA instantly for 125,706.42 LUNA, swapped to USDC |
 | 16:52:35 and 16:52:42 | [`4E69873A…`](https://chainsco.pe/terra2/tx/4E69873A2BA9D5ADDBB1BA04F21847CCDE7D0EEE96EC21EC45239BB373D55DF1), [`02AF9229…`](https://chainsco.pe/terra2/tx/02AF9229ED91F36B0A80C3424058C031448037D4A249C13F1670D799C0676307) | Sent 7,708.93 USDC and 9.95 LUNA to `terra1gfpldmt9aztlt6rz8lvm5d5y5au9andjpzzqp4`, the address that sent the wallet its USDC on 2026-12-07 |
 
-The wallet and proxy started empty. After these transactions, they hold nothing but 1–3 leftover LP tokens in each of three pools (about 24 LUNA, under $1) and a dust balance of WBTC. The attacker's realised profit is therefore their external transfers: 7,708.93 USDC sent out, minus 2,224.34 + 309.74 USDC received, for **5,174.86 USDC**. They also spent a net 199.72 LUNA (about $5).
+The wallet and proxy started empty. After these transactions, they hold nothing but 2 to 3 leftover LP tokens in each of three pools (about 24 LUNA, under $1) and a dust balance of WBTC. The attacker's realised proceeds are therefore their transfers to and from outside addresses: 7,708.93 USDC sent out, minus 2,224.34 + 309.74 USDC received, for **5,174.86 USDC**. They also spent a net 199.72 LUNA (about $5).
 
 ### Other pools in the attacker's transactions
 
@@ -153,13 +172,13 @@ Rounds 2 and 3 only cycled funds through these pools, and each returned less USD
 
 ### After the attack
 
-For about five hours the price scales kept moving toward the inflated oracle and back, while other traders arbitraged the mispriced pools and took a further 18,510 LUNA, mostly from LUNA/arbLUNA. By about 20:00 UTC the oracles had returned to market, and the price scales stayed stuck at 165.4 and 3.0. The last swap on either pool before the upgrade was at 07:09 UTC on 2026-12-09.
+For about three and a half hours after the extraction, the price scales kept moving toward the inflated oracle and back. They stopped at 18:37 UTC (LUNA/arbLUNA, at 165.4) and 18:51 UTC (ampLUNA/arbLUNA, at 3.0) and stayed there, while the oracles returned to market. Up to the upgrade, swaps from other addresses arbitraged the mispriced pools and took a further 18,510 LUNA, mostly from LUNA/arbLUNA. The last swap on either pool before the upgrade was at 07:09 UTC on 2026-12-09.
 
 ## Impact
 
 All amounts are valued at the pre-attack redemption rates.
 
-**How we measured the loss.** The LP loss is the pool's value before the attack, plus every deposit, minus every withdrawal, minus its value now. It is then reduced by the value the attacker's own deposit-and-withdraw rounds left behind, which went to the other LPs. Counting what every swap took out, plus maker fees, minus those rounds, gives the same totals to the LUNA.
+**How we measured the loss.** The LP loss is the pool's value before the attack, plus every deposit, minus every withdrawal, minus its value in the last block before the upgrade. It is then reduced by the value the attacker's own deposit-and-withdraw rounds left behind, which went to the pool's LPs. Counting what every swap took out, plus maker fees, minus those rounds, gives the same totals to the LUNA; that second count checks that no event is missing. Swaps are attributed by the address that called the pool, which for arbitrage is often a contract many traders use. The attacker's leftover LP tokens in the two pools, worth about 15 LUNA, are counted with the other LPs.
 
 | Pool | LP loss | Attacker (swaps, less their deposit rounds) | Other traders | Maker fees | Value per LP share |
 |---|---|---|---|---|---|
@@ -196,13 +215,13 @@ pub fn calc_spot_price(xs: &[Decimal256], config: &Config, env: &Env) -> StdResu
 }
 ```
 
-This price depends only on the pool's balances and price scale, so neither attack vector can plant a price anymore:
-- A near-balanced deposit leaves the price where it was.
-- A swap round trip returns the balances, and therefore the price, to where they started.
+This price is computed from the pool's own state: its balances, its price scale and its curve parameters. That removes both ways of planting a price:
+- A near-balanced deposit barely moves the balances, so it barely moves the recorded price.
+- A swap round trip in one block returns the balances to where they started, apart from fees, and the recorded price with them.
 
-To move the recorded price, a trader has to actually move the pool's price, and others can arbitrage that.
+To move the recorded price now, a trader has to actually move the pool's price and leave it there until a later block. That costs fees and is open to arbitrage, but the fix doesn't make it impossible, and it doesn't change how the repeg's profit check works.
 
-The price is fee-free on purpose. Recording the execution price including fees would bias the oracle upward by one fee.
+The price is fee-free on purpose. Recording a price that includes fees would skew the oracle by the fee, in a direction that depends on which asset was sold.
 
 **2. Cap the oracle input.** As a second safeguard, the value blended into the oracle is now capped at twice the price scale. The cap is upper-only:
 
@@ -216,8 +235,8 @@ let capped_last_price = price_state
 
 ### Testing
 
-- **Integration test:** a swap round trip can no longer move `last_price` or the price scale.
-- **Unit tests:** a reset never leaves a mispriced pool, across market prices from 0.05× to 6× the pool's balance ratio.
+- **Integration tests:** on a pool set up like LUNA/arbLUNA, a near-balanced deposit and a swap round trip each leave `last_price` and the price scale within 1–2% of where they started (`near_proportional_provide_cannot_plant_a_price`, `swap_round_trip_cannot_plant_a_price`).
+- **Unit tests:** across market prices from 0.05× to 6× the pool's balance ratio, a reset either lands within its tolerance of the target price or fails and changes nothing.
 - **Simulation:** each governance proposal was simulated on mainnet as the Contributors DAO before it was posted.
 
 ### Rollout
@@ -228,25 +247,27 @@ let capped_last_price = price_state
 | 2026-12-08 22:03 | Code [4101](https://chainsco.pe/terra2/tx/A38E1A75CF85DFC0A5EA75A578E774774CDDD6871AB91BE8AA70BAD3D3E16788) uploaded (checksum `245c887ab726cd64e34fedf7283c50f1701a41700895ccf73be14e916b85dc94`) |
 | 2026-12-09 08:09 | Contributors DAO proposal [A14](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A14) executed ([`C831DABD…`](https://chainsco.pe/terra2/tx/C831DABD3DA7FE03471D62E082819415A352B369B7223399A3CF12E88F89EBDF)): the 75 pools indexed by the Astroport app migrated, including both damaged pools, and the factory set to create new PCL pools on code 4101 |
 | 2026-12-09 08:10 | [A15](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A15) executed ([`84460C72…`](https://chainsco.pe/terra2/tx/84460C72949D594465640D357F5004DBD1226308D6C25EF3330026AA3723EB56)): the remaining 91 pools migrated |
-| pending | [A16](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A16): reset LUNA/arbLUNA to 3.117 LUNA per arbLUNA, and ampLUNA/arbLUNA to 1.267 ampLUNA per arbLUNA |
+| pending | [A16](https://daodao.zone/dao/terra1txh3xyk0yzkhwzwckzh8sswlywrhrvkr2fe97rfmxvt6d2yzjznsynrqnq/proposals/A16): reset LUNA/arbLUNA to 3.117 LUNA per arbLUNA (arbLUNA's redemption rate of 3.187, less a 2.2% market discount) and ampLUNA/arbLUNA to 1.267 ampLUNA per arbLUNA (3.117 divided by the LUNA/ampLUNA pool's price of 2.4605), each within a 2% tolerance |
 
 After the upgrade, all 166 Terra PCL pools run code 4101, and so does the factory's PCL configuration.
 
 Code 4101 can be rebuilt from source. Running `cosmwasm/workspace-optimizer:0.12.13` on commit `04186d57`, the merge of #505, produces `astroport_pair_concentrated.wasm` with the same checksum, `245c887ab726cd64e34fedf7283c50f1701a41700895ccf73be14e916b85dc94`.
 
-The upgrade stops further manipulation but doesn't restore the two pools' price scale. They can't repeg back on their own: valued at a corrected price scale, they sit below their profit floor, so every repeg step toward the market price fails the profit check. A16 resets them.
+The upgrade closes both ways of planting a price, but it doesn't restore the two pools' price scale. In their state at the upgrade they don't repeg back on their own: a repeg step toward the market price would leave them below their profit floor, so it fails the profit check. A16 resets them.
 
 ## Reproducing these figures
 
-Every number above comes from on-chain data, read from an archive node (`x-cosmos-block-height` queries against `https://terra-api.polkachu.com`). The scripts are in [`scripts/`](scripts). They need only Python 3 and write their output to `scripts/data/`. Run them from that folder, in this order:
+The figures above come from on-chain data, read from an archive node (`x-cosmos-block-height` queries against `https://terra-api.polkachu.com`). The scripts are in [`scripts/`](scripts). They need only Python 3, use fixed start and end heights, and write their output to `scripts/data/`. Run them from that folder, in this order:
 
 | Script | What it produces |
 |---|---|
-| `fetch_txs.py`, `decode_txs.py` | Every transaction of the attacker's wallet and proxy |
+| `fetch_txs.py`, `decode_txs.py` | The attacker's wallet and proxy transactions, found by searching for them as sender, spender, recipient and executed contract |
 | `attacker_pnl.py` | The wallet and proxy balances before and after the attack |
-| `pool_states.py` | The damaged pools' balances and price state at each step |
+| `pool_states.py` | The damaged pools' balances and price state at each step, and the LUNA/USDC quote |
 | `pool_flows.py` | Every swap and liquidity event on the two pools since the plant, valued at pre-attack rates and grouped by sender |
-| `other_pools.py`, `other_pools_state.py` | The other pools the attacker touched, and their price state around each attacker transaction |
-| `loss.py` | The LP loss, computed two independent ways, and its split |
-| `luna_ampluna.py`, `deposit_price.py` | Why LUNA/ampLUNA kept no planted price: the pool's actions in the blocks of the three attempts, in order, and the price each deposit recorded |
-| `figures.py` | Per-share values, the attacker's realised profit, and the oracle and price-scale checks |
+| `other_pools.py`, `other_pools_state.py` | The other pools the attacker touched, and their price state at the end of each block with an attacker transaction |
+| `loss.py` | The LP loss and its split, counted from balances and again from events |
+| `deposit_price.py` | The price each plant deposit recorded, recomputed from the pool's state in the block before |
+| `luna_ampluna.py` | Every action on LUNA/ampLUNA in the blocks of the three attempts, in order |
+| `figures.py` | Per-share values, the attacker's external transfers, and the oracle and price-scale checks |
+| `aftermath.py` | When the damaged pools' price scales stopped moving |

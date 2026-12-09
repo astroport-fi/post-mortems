@@ -18,6 +18,9 @@ def raw(addr, key, height=None):
     return json.loads(base64.b64decode(d)) if d else None
 def bank(addr, height=None):
     return {c["denom"]: int(c["amount"]) for c in get(f"/cosmos/bank/v1beta1/balances/{addr}?pagination.limit=200", height)["balances"]}
+# Last block before the first plant, and last block before the upgrade (A14 executed at 24117189).
+START_HEIGHT = 24106081
+END_HEIGHT = 24117188
 WALLET = "terra1a7q0rfxacpv5w3gsnda25uxfhgm7wf30lt5y8m"
 PROXY = "terra1xj7yq3tm20j37f0d2uzqdaku6jq64mly039gew0sjy7dfwjt8gvss2nlj2"
 USDC = "ibc/E8481AD838C31D4FC12A504B10F9B4E2F830F8818D2735C2FFC707579B5FA60B"

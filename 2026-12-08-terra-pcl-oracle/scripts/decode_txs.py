@@ -4,6 +4,8 @@ WALLET = "terra1a7q0rfxacpv5w3gsnda25uxfhgm7wf30lt5y8m"
 PROXY = "terra1xj7yq3tm20j37f0d2uzqdaku6jq64mly039gew0sjy7dfwjt8gvss2nlj2"
 ME = {WALLET: "WALLET", PROXY: "PROXY"}
 txs = json.load(open("data/txs.json"))
+import sys
+sys.stdout = open("data/txs_decoded.txt", "w")
 for t in txs:
     print(f"\n=== {t['height']} {t['timestamp']} code={t['code']} {t['txhash']}")
     if t["code"]: print("  raw_log:", t["raw_log"][:200])
