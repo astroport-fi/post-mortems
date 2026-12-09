@@ -167,15 +167,6 @@ All amounts are valued at the pre-attack redemption rates.
 | ampLUNA/arbLUNA | 105,644 LUNA ($2,782) | 102,496 | 2,494 | 655 | −8.5% |
 | **Total** | **260,286 LUNA ($6,854)** | **240,618** | **18,510** | **1,158** | |
 
-**The repeg profit floor is not a defence.** PCL 1.2.17, rolled out on 2026-12-02, made the floor configurable and set it to 0.25 on these pools. With a one-third maker fee, that lets a pool spend half of its swap fees on repegging, the budget of the Curve v2 design its parameters come from; the earlier hardcoded floor of 0.5 allowed a third.
-
-The floor only limits how much accumulated profit a repeg may spend; it doesn't check the price the pool repegs to. Just before the attack:
-
-- **ampLUNA/arbLUNA** met it under both settings.
-- **LUNA/arbLUNA** met it under the new setting only: its measured profit was 0.00234, against 0.00195 required now and 0.00389 under the old rule.
-
-Under the old rule, swap fees raise the measured profit twice as fast as the required level. So the attacker could have opened the gate by paying roughly $65 of swap fees first.
-
 ## The fix
 
 ### Code
