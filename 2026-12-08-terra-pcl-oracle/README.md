@@ -202,7 +202,7 @@ For about three and a half hours after the extraction, the price scales kept mov
 
 The gain in step 3 is paid out of the pool's real balances, so one round trip can take only part of what the pool holds, and it leaves the pool in no state for another:
 
-- **The balance that pays out is depleted.** LUNA/arbLUNA went from 331,223 LUNA to 191,119 LUNA in the extraction, with its arbLUNA unchanged at about 64,200.
+- **The balance that pays out is depleted.** LUNA/arbLUNA went from 331,236 LUNA to 191,119 LUNA in the extraction, with its arbLUNA unchanged at about 64,200.
 - **There is no correctly priced buy left for step 1.** Right after the extraction the pool priced arbLUNA at 10.5 LUNA, against a market price of about 3.1. Arbitrageurs sold arbLUNA into it, and by 15:32 the pool's price was back near market, at 3.20, with the price scale still broken.
 
 The attacker's own transactions show this. After the 15:16 extraction, they never swapped in either damaged pool again. Their deposits into those pools at 16:10 returned about 2,181 LUNA less in value than went in.
