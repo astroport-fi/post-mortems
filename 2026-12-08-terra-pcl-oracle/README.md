@@ -31,13 +31,13 @@ A PCL pool concentrates liquidity around a **price scale**, its estimate of the 
 
 - **`price_scale`**: when the oracle drifts away from it, the pool *repegs* and moves `price_scale` toward the oracle on each action, by at least 10% of the remaining gap. A repeg is only allowed if the pool stays profitable: its virtual price (`xcp_profit_real`, the value of the pool per LP token, measured at the price scale) has to stay above a floor.
 
-All of this ran in `update_price` (`contracts/pair_concentrated/src/state.rs`, PCL 1.2.17).
+All of this runs in `update_price` (`contracts/pair_concentrated/src/state.rs`).
 
 ## Root cause
 
 `last_price` could be set to an arbitrary value, and the profit check that guards repegs could be fooled.
 
-**1. Providing liquidity recorded an arbitrary price.** After a deposit, PCL 1.2.17 compared the deposit with a perfectly balanced deposit of the same size and recorded the ratio of the leftovers as the price:
+**1. Providing liquidity recorded an arbitrary price.** After a deposit, the pool compared the deposit with a perfectly balanced deposit of the same size and recorded the ratio of the leftovers as the price:
 
 ```rust
 let assets_diff = vec![
