@@ -178,7 +178,7 @@ For about three and a half hours after the extraction, the price scales kept mov
 
 All amounts are valued at the pre-attack redemption rates.
 
-**How we measured the loss.** The LP loss is the pool's value before the attack, plus every deposit, minus every withdrawal, minus its value in the last block before the upgrade. It is then reduced by the value the attacker's own deposit-and-withdraw rounds left behind, which went to the pool's LPs. Counting what every swap took out, plus maker fees, minus those rounds, gives the same totals to the LUNA; that second count checks that no event is missing. Swaps are attributed by the address that called the pool, which for arbitrage is often a contract many traders use. The attacker's leftover LP tokens in the two pools, worth about 15 LUNA, are counted with the other LPs.
+**How we measured the loss.** The LP loss is the pool's value before the attack, plus every deposit, minus every withdrawal, minus its value in the last block before the upgrade. It is then reduced by the value the attacker's own deposit-and-withdraw rounds left behind, which went to the pool's LPs. Counting what every swap took out, plus maker fees, minus those rounds, gives the same totals to the LUNA; that second count checks that no event is missing. No tokens entered either pool outside swaps and liquidity events: balances rebuilt from those events alone match the real balances to the last unit. Swaps are attributed by the address that called the pool, which for arbitrage is often a contract many traders use. The attacker's leftover LP tokens in the two pools, worth about 15 LUNA, are counted with the other LPs.
 
 | Pool | LP loss | Attacker (swaps, less their deposit rounds) | Other traders | Maker fees | Value per LP share |
 |---|---|---|---|---|---|
@@ -269,5 +269,6 @@ The figures above come from on-chain data, read from an archive node (`x-cosmos-
 | `loss.py` | The LP loss and its split, counted from balances and again from events |
 | `deposit_price.py` | The price each plant deposit recorded, recomputed from the pool's state in the block before |
 | `luna_ampluna.py` | Every action on LUNA/ampLUNA in the blocks of the three attempts, in order |
+| `donation_check.py` | Each damaged pool's balances rebuilt from its swap and liquidity events, compared with the real balances |
 | `figures.py` | Per-share values, the attacker's external transfers, and the oracle and price-scale checks |
 | `aftermath.py` | When the damaged pools' price scales stopped moving |
