@@ -111,7 +111,7 @@ The attacker then converted the proceeds back to USDC through other pools, repai
 
 | Time (UTC) | Transaction | What happened |
 |---|---|---|
-| 15:23:27 | [`3D27F01B…`](https://chainsco.pe/terra2/tx/3D27F01BC89CB113EA07C120D4F5627387FC95A58914CB63B312FEFBA26C1509) | Second flash-mint round, through LUNA/USDC only; returned less than it used |
+| 15:23:27 | [`3D27F01B…`](https://chainsco.pe/terra2/tx/3D27F01BC89CB113EA07C120D4F5627387FC95A58914CB63B312FEFBA26C1509) | Second flash-mint round: bought LUNA with USDC and sold it back in LUNA/USDC; returned less than it used |
 | 15:32:30 | [`935CD192…`](https://chainsco.pe/terra2/tx/935CD192D11665BC96D19A902A4CDA4F807ED9428C507E41A28E285B6CC95D3E) | Another deposit and withdrawal in LUNA/ampLUNA |
 | 16:10:23 | [`5F1E8206…`](https://chainsco.pe/terra2/tx/5F1E8206DF129522E3513A0BD1A194EDD44E2203329C8311C7A61C2B5AFE4F37) | Deposits and withdrawals in all three pools again |
 | 16:16:17 | [`AD7C9A27…`](https://chainsco.pe/terra2/tx/AD7C9A27EAC2C18FF56E186295FAB18A286C11F30BD648D750F09187EBA09351) | Third flash-mint round; returned less than it used and didn't trade the two damaged pools |
@@ -120,17 +120,22 @@ The attacker then converted the proceeds back to USDC through other pools, repai
 
 The wallet and proxy started empty. After these transactions, they hold nothing but 1–3 leftover LP tokens in each of three pools (about 24 LUNA, under $1) and a dust balance of WBTC. The attacker's realised profit is therefore their external transfers: 7,708.93 USDC sent out, minus 2,224.34 + 309.74 USDC received, for **5,174.86 USDC**. They also spent a net 199.72 LUNA (about $5).
 
-### Pools the attacker tried without effect
+### Other pools in the attacker's transactions
 
-The attacker also worked on six other pools. In the five PCL pools among them, we checked the price state immediately before and after each of their transactions. No planted price took hold, and the price scales moved only by normal amounts. The sixth pool is a stable pool, which has no oracle to plant.
+Six other pools appear in the attacker's transactions. Only one of them was a target.
 
-| Pool | What the attacker did | Result |
-|---|---|---|
-| LUNA/ampLUNA (PCL) | Deposit-and-withdraw at 14:15, 15:32 and 16:10 | Recorded prices of 2.434–2.456, against a market of about 2.44; no loss |
-| LUNA/USDC (PCL) | 16 swaps across 7 transactions, including two 50,000 LUNA swaps in round 2 | Recorded prices of 37.6–39.3 LUNA per USDC; price scale between 37.95 and 38.31 throughout |
-| USDC/WBTC and LUNA/WBTC (PCL) | A USDC → WBTC → LUNA → USDC cycle and back again in round 3 | Normal prices; the round returned 362.45 USDC (plus dust) for 400 |
-| ampLUNA/USDC (PCL) | Selling ampLUNA proceeds | Normal prices |
-| SOLID/USDC (stable) | Converting the flash-minted SOLID and repaying it | Normal |
+**Targeted without effect: LUNA/ampLUNA.** The attacker ran the same deposit-and-withdraw on this pool three times, at 14:15, 15:32 and 16:10. Each time the pool recorded a normal price, between 2.434 and 2.456 against a market of about 2.44. Its price scale didn't move, and it lost nothing.
+
+**Used to move funds, not attacked.** The attacker only swapped through these pools, at normal prices. We checked each PCL pool's price state immediately before and after every one of their transactions: no planted price, and the price scales moved only by normal amounts.
+
+| Pool | What it was used for |
+|---|---|
+| SOLID/USDC (stable) | Converting the flash-minted SOLID to USDC at the start of each round, and USDC back to SOLID to repay it. A stable pool has no price oracle of this kind. |
+| LUNA/USDC (PCL) | Moving between USDC and LUNA: 16 swaps across 7 transactions. Recorded prices stayed between 37.6 and 39.3 LUNA per USDC, and the price scale between 37.95 and 38.31. |
+| ampLUNA/USDC (PCL) | Selling the ampLUNA proceeds for USDC |
+| USDC/WBTC and LUNA/WBTC (PCL) | A second route between USDC and LUNA, used in round 3 only |
+
+Rounds 2 and 3 only cycled funds through these pools, and each returned less USDC than it started with: 273.88 for 300, and 362.45 for 400.
 
 ### After the attack
 
