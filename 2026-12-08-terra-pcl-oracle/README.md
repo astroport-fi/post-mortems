@@ -12,7 +12,7 @@ On 2026-12-08, an attacker manipulated the internal price oracle of two Astropor
 | Maker fees on those swaps, which left the pools | 1,158 LUNA (≈ $31) |
 | Attacker's realised profit | **5,174.86 USDC**, after converting out through other pools |
 | Exposure window | 2026-12-08 14:15 UTC → 2026-12-09 08:09 UTC |
-| Pools affected | 2 of 166 Terra PCL pools; no other pool's price state was disturbed |
+| Pools affected | 2 of 166 Terra PCL pools lost value. A third, LUNA/ampLUNA, had a price planted but lost nothing; see [below](#other-pools-in-the-attackers-transactions) |
 
 USD figures use LUNA at $0.02633 (the LUNA/USDC pool just before the attack). LUNA amounts value arbLUNA and ampLUNA at their redemption rates just before the attack (3.172737 and 2.510195 LUNA).
 
@@ -86,9 +86,9 @@ Transaction [`16FCD657…`](https://chainsco.pe/terra2/tx/16FCD657D6B29161815F86
 | LUNA/arbLUNA | 25,000 LUNA + 4,844.110487 arbLUNA | **971,424** (≈ 313,000×) | ≈ 3.10 |
 | ampLUNA/arbLUNA | 11,988 ampLUNA + 15,254.751761 arbLUNA | **466,226** (≈ 367,000×) | ≈ 1.27 |
 
-The same steps against LUNA/ampLUNA recorded a normal price (2.436), and that pool lost nothing.
+The same transaction did the same to a third pool, LUNA/ampLUNA, but the planted price there was overwritten within the block; see [below](#other-pools-in-the-attackers-transactions).
 
-Nobody traded either target pool for the next hour, so the planted prices stayed in place.
+The planted price sits in `last_price` until the pool's next action, which blends it into the oracle. Nobody touched either target pool for the next hour, and the longer the wait, the more of the planted price the oracle absorbs: 98.6% after the 3,674 seconds the attacker waited.
 
 ### 2. Capital
 
@@ -124,9 +124,23 @@ The wallet and proxy started empty. After these transactions, they hold nothing 
 
 Six other pools appear in the attacker's transactions. Only one of them was a target.
 
-**Targeted without effect: LUNA/ampLUNA.** The attacker ran the same deposit-and-withdraw on this pool three times, at 14:15, 15:32 and 16:10. Each time the pool recorded a normal price, between 2.434 and 2.456 against a market of about 2.44. Its price scale didn't move, and it lost nothing.
+**Targeted, and saved by a same-block arbitrage: LUNA/ampLUNA.** The attacker ran the same deposit-and-withdraw on this pool three times, at 14:15, 15:32 and 16:10, and the deposits did plant a price. Recomputing the pool's math from its state one block earlier, the 14:15 deposit recorded a price of about 1,589,037 and the 16:10 deposit about 1,565,766, against a market price of about 2.44. The 15:32 deposit can't be recomputed this way, because another swap preceded it in its block. The same calculation reproduces the two planted prices above exactly.
 
-**Used to move funds, not attacked.** The attacker only swapped through these pools, at normal prices. We checked each PCL pool's price state immediately before and after every one of their transactions: no planted price, and the price scales moved only by normal amounts.
+None of these prices lasted beyond its block. Each planting transaction began with the attacker buying LUNA with USDC in the LUNA/USDC pool, which pushed LUNA's price up there and opened an arbitrage: sell LUNA for USDC, buy ampLUNA with the USDC, and sell the ampLUNA for LUNA in LUNA/ampLUNA. An arbitrage contract (`terra1e2zpdpfjh32cy0glm0l2djr78xe53pphljgj3psag2h4ypleejjqqecyus`) ran that cycle later in the same block all three times:
+
+| Plant | Arbitrage transaction | Position in the block |
+|---|---|---|
+| 14:15, [`16FCD657…`](https://chainsco.pe/terra2/tx/16FCD657D6B29161815F864942E4774839B3AA2BBF6DA24006B1AA6511D5DCE2) (first in block) | [`D96E5B98…`](https://chainsco.pe/terra2/tx/D96E5B987B59951DAE83B95C711526BEE91290EEA1267533881C00846FC8079B) | Next transaction |
+| 15:32, [`935CD192…`](https://chainsco.pe/terra2/tx/935CD192D11665BC96D19A902A4CDA4F807ED9428C507E41A28E285B6CC95D3E) (fourth) | [`AE3EB24D…`](https://chainsco.pe/terra2/tx/AE3EB24DE6DF05CB84A965C68C0D0379290DA7A208556948005732F42A18E260) | Next transaction |
+| 16:10, [`5F1E8206…`](https://chainsco.pe/terra2/tx/5F1E8206DF129522E3513A0BD1A194EDD44E2203329C8311C7A61C2B5AFE4F37) (first) | [`9B9EB212…`](https://chainsco.pe/terra2/tx/9B9EB212E0AFC61B1B24708C3375943B9B67C6A5F7186A6067D3633255CE8392), and again in [`826D8123…`](https://chainsco.pe/terra2/tx/826D8123391C1BE2A5E10D8E0F00C36EA50318D407B28CE02EC1EFAD41D09196) | Two transactions later |
+
+The arbitrage's swap in LUNA/ampLUNA replaced the planted `last_price` with a normal one, between 2.434 and 2.456. No time passes within a block, so the planted price never reached the oracle. The pool's price scale didn't move, and it lost nothing.
+
+This was a near miss on a much larger pool. LUNA/ampLUNA held about 12.12 million LUNA and 2.99 million ampLUNA, roughly 11 times the two damaged pools combined. Had the next action on the pool come one block later, about 6 seconds, the oracle would have absorbed 0.7% of the planted price and moved from 2.44 to roughly 10,800.
+
+The two arbLUNA pools had no such protection. No Astroport pool pairs arbLUNA with USDC, so the attacker's USDC swap opened no arbitrage through them, and nobody traded either pool for the next hour.
+
+**Used to move funds, not attacked.** The attacker only swapped through these pools, at normal prices. The attacker made no deposits into these pools. In each PCL pool, the price state at the end of every block containing one of their transactions was normal, and the price scales moved only by normal amounts.
 
 | Pool | What it was used for |
 |---|---|
@@ -243,4 +257,5 @@ Every number above comes from on-chain data, read from an archive node (`x-cosmo
 | `pool_flows.py` | Every swap and liquidity event on the two pools since the plant, valued at pre-attack rates and grouped by sender |
 | `other_pools.py`, `other_pools_state.py` | The other pools the attacker touched, and their price state around each attacker transaction |
 | `loss.py` | The LP loss, computed two independent ways, and its split |
+| `luna_ampluna.py`, `deposit_price.py` | Why LUNA/ampLUNA kept no planted price: the pool's actions in the blocks of the three attempts, in order, and the price each deposit recorded |
 | `figures.py` | Per-share values, the attacker's realised profit, and the oracle and price-scale checks |
