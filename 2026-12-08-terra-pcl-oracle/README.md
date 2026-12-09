@@ -1,4 +1,6 @@
-# Post-mortem: price-oracle manipulation of two Terra PCL pools (2026-12-08)
+# Price-oracle manipulation attack
+
+Post-mortem of the 2026-12-08 attack on two Terra PCL pools.
 
 ## Summary
 
